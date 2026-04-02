@@ -3,56 +3,67 @@ import { CircularProgress, Paper, Typography, useMediaQuery, useTheme } from "@m
 
 import ArrowForward from '@mui/icons-material/ArrowForward';
 import LoginBackground from '@/assets/login5.gif';
-import { useCallback, useState } from "react";
 import WikipediaIcon from "@/components/WikipediaIcon";
 import LottieWrapper from "@/components/LottieWrapper";
 import { translationLink, useTranslation } from "@root/i18n/client";
 import { Trans } from "react-i18next";
 import { fetchAPIFromBackendSingleWithErrorHandling } from "@/api";
 import { useNavigate } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 
 interface RedirectResponse {
     redirect: string;
 }
 // Mock function - replace with actual implementation
 
+const initiateLogin = async ({ next, pathName }: { next: string; pathName: string }) => {
+    const qs = `?next=${next || '/'}`;
+    const res = await fetchAPIFromBackendSingleWithErrorHandling<RedirectResponse>(pathName + qs, {
+        cache: 'no-cache',
+        credentials: 'include',
+        redirect: 'manual',
+    });
 
-const LoginComponent = ({ }: { isMobile: boolean }) => {
+    if ('detail' in res) {
+        throw new Error(res.detail);
+    }
+
+    if (!res.data.redirect) {
+        throw new Error('No redirect URI provided');
+    }
+
+    const redirectResponse = res.data as RedirectResponse;
+    const location = redirectResponse.redirect;
+
+    if (!location) {
+        throw new Error('No redirect URI provided');
+    }
+
+    return res.data;
+};
+
+
+
+const LoginComponent = () => {
+    const loginMutation = useMutation(
+        {
+            mutationFn: initiateLogin,
+            onSuccess: (data) => {
+               
+                navigate(data.redirect);
+            },
+            onError: (error) => {
+                console.error("Login initiation failed:", error);
+            }
+        }
+    )
     const searchParams = new URLSearchParams(window.location.search);
     const next = searchParams.get('next');
     const pathName = searchParams.get('pathName') || '/user/login';
-    const [clicked, setClicked] = useState(false);
-    const [error, setError] = useState<Error | null>(null);
     const { t } = useTranslation();
     const theme = useTheme();
     const navigate = useNavigate();
-    const loginInitiateActionClient = useCallback(async () => {
-        setError(null);
-        setClicked(true);
-        try {
-            const qs = `?next=${next || '/'}`
-            console.log('Fetching login initiation from:', pathName + qs);
-            const res = await fetchAPIFromBackendSingleWithErrorHandling<RedirectResponse>(pathName + qs, {
-                cache: 'no-cache',
-                credentials: 'include',
-                redirect: 'manual',
-            });
-            if ('detail' in res) {
-                throw new Error(res.detail);
-            }
-            const redirectResponse = res.data as RedirectResponse;
-            console.log('Redirect response:', redirectResponse);
-            const location = redirectResponse.redirect;
-            if (!location) {
-                throw new Error('No redirect URI provided');
-            }
-            navigate(location);
-        } catch (e) {
-            setError(e as Error);
-        } finally {
-            setClicked(false);
-        }
-    }, [navigate, next, pathName]);
+
     // const bgColor = theme.palette.mode === 'dark'
     //     ? isMobile ? 'rgba(18, 18, 18, 0.98)' : 'rgba(18, 18, 18, 0.95)'
     //     : isMobile ? 'rgba(255, 255, 255, 0.98)' : 'rgba(255, 255, 255, 0.95)';
@@ -88,7 +99,7 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
             <Typography variant="h5" sx={{ mb: 2 }}>
                 {t('login.title')}
             </Typography>
-            {error && <Typography variant="body1" color="error" sx={{ mb: 1 }}>{t(error.message)}</Typography>}
+            {loginMutation.error && <Typography variant="body1" color="error" sx={{ mb: 1 }}>{t(loginMutation.error.message)} wow</Typography>}
             <Typography variant="body1" sx={{ mb: 2 }}>
                 <Trans
                     i18nKey={'settings.helpTranslation'}
@@ -119,7 +130,7 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                 />
             </Typography>
             <Button
-                onClick={loginInitiateActionClient}
+                onClick={() => loginMutation.mutate({ next: next ?? '/', pathName })}
                 variant="contained"
                 color="primary"
                 sx={{
@@ -129,12 +140,12 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                     px: 2,
                     mb: 3
                 }}
-                disabled={clicked}
+                disabled={loginMutation.isPending}
                 startIcon={<WikipediaIcon />}
-                endIcon={!clicked && <ArrowForward />}
+                endIcon={!loginMutation.isPending && <ArrowForward />}
             >
                 {t('login.loginWithWikimedia')}
-                {clicked && <CircularProgress size={24} sx={{ ml: 1 }} />}
+                {loginMutation.isPending && <CircularProgress size={24} sx={{ ml: 1 }} />}
             </Button>
             <Typography variant="body1" sx={{ mt: 2 }}>
                 <Trans
