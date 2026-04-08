@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CircularProgress, Paper, Typography } from '@mui/material';
 import { fetchAPIFromBackendSingleWithErrorHandling } from '@/api';
 import LottieWrapper from '@/components/LottieWrapper';
@@ -72,9 +72,9 @@ const CallbackWritePage = () => {
                     {error}
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 3 }}>
-                    <a href="/user/login" style={{ color: 'blue' }}>
+                    <Link to="/user/login" style={{ color: 'blue' }}>
                         Back to Login
-                    </a>
+                    </Link>
                 </Typography>
             </Paper>
         );

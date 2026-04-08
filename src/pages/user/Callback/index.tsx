@@ -1,61 +1,40 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CircularProgress, Paper, Typography } from '@mui/material';
 import { fetchAPIFromBackendSingleWithErrorHandling } from '@/api';
 import LottieWrapper from '@/components/LottieWrapper';
+import { CircularProgress, Paper, Typography } from '@mui/material';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
 
 interface RedirectResponse {
     redirect: string;
 }
 
 const CallbackPage = () => {
+
     const [searchParams] = useSearchParams();
-    const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const handleCallback = async () => {
-            try {
-                // Get all query parameters
-                const queryString = searchParams.toString();
 
-                if (!queryString) {
-                    throw new Error('No query parameters provided');
-                }
+    const { error, isError } = useQuery({
+        queryKey: ['auth-callback', searchParams.toString()],
+        enabled: !!searchParams.toString(), // Only run if query params exist
+        retry: false,           // Don't retry auth failures
+        refetchOnWindowFocus: false,
+        queryFn: async () => {
+            const baseURL = window.location.origin;
+            const res = await fetchAPIFromBackendSingleWithErrorHandling<RedirectResponse>(
+                `/user/callback?${searchParams.toString()}&baseURL=${encodeURIComponent(baseURL)}`,
+                { method: 'GET', credentials: 'include', cache: 'no-cache' }
+            );
 
-                // Get the current origin (e.g., http://localhost:5173)
-                const baseURL = window.location.origin;
+            if ('detail' in res) throw new Error(res.detail);
+            if (!res.data.redirect) throw new Error('No redirect URL provided');
 
-                // Forward all query parameters to the backend, including baseURL
-                const res = await fetchAPIFromBackendSingleWithErrorHandling<RedirectResponse>(
-                    `/user/callback?${queryString}&baseURL=${encodeURIComponent(baseURL)}`,
-                    {
-                        method: 'GET',
-                        credentials: 'include',
-                        cache: 'no-cache',
-                    }
-                );
+            return res.data;
+        }
+    })
 
-                if ('detail' in res) {
-                    throw new Error(res.detail);
-                }
 
-                // Redirect to the location provided by the backend
-                const redirectUrl = res.data.redirect;
-                if (redirectUrl) {
-                    window.location.href = redirectUrl;
-                } else {
-                    throw new Error('No redirect URL provided');
-                }
-            } catch (e) {
-                console.error('Callback error:', e);
-                setError((e as Error).message);
-            }
-        };
 
-        handleCallback();
-    }, [searchParams]);
-
-    if (error) {
+    if (isError) {
         return (
             <Paper sx={{
                 padding: 4,
@@ -69,12 +48,12 @@ const CallbackPage = () => {
                     Authentication Error
                 </Typography>
                 <Typography variant="body1" color="error">
-                    {error}
+                    {error?.message}
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 3 }}>
-                    <a href="/user/login" style={{ color: 'blue' }}>
+                    <Link to="/user/login" style={{ color: 'blue' }}>
                         Back to Login
-                    </a>
+                    </Link>
                 </Typography>
             </Paper>
         );

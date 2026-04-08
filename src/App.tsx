@@ -13,6 +13,7 @@ import GlobalLoadingPage from './components/GlobalLoadingPage'
 
 const PrivacyPolicy = lazy(() => import('./pages/policy/Privacy'))
 const TermsOfService = lazy(() => import('./pages/policy/Terms'))
+
 const PrivateRoute = () => {
   return (
     <SessionProvider>
@@ -26,7 +27,7 @@ function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <InitColorSchemeScript attribute="class" />
-      <BrowserRouter>
+      <BrowserRouter unstable_useTransitions={true}>
         <Suspense fallback={<GlobalLoadingPage />}>
           <Routes>
             <Route path="/user/login" element={<LoginPage />} />

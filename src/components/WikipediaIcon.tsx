@@ -1,5 +1,6 @@
 
 import { SvgIcon } from '@mui/material';
+import { memo } from 'react'
 const WikipediaIcon = () => (
    <SvgIcon>
       <svg
@@ -16,4 +17,4 @@ const WikipediaIcon = () => (
       </svg>
    </SvgIcon>
 )
-export default WikipediaIcon;
+export default memo(WikipediaIcon);

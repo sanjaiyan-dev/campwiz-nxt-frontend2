@@ -3,13 +3,14 @@ import { CircularProgress, Paper, Typography, useMediaQuery, useTheme } from "@m
 
 import ArrowForward from '@mui/icons-material/ArrowForward';
 import LoginBackground from '@/assets/login5.gif';
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import WikipediaIcon from "@/components/WikipediaIcon";
 import LottieWrapper from "@/components/LottieWrapper";
 import { translationLink, useTranslation } from "@root/i18n/client";
 import { Trans } from "react-i18next";
 import { fetchAPIFromBackendSingleWithErrorHandling } from "@/api";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 
 interface RedirectResponse {
     redirect: string;
@@ -17,18 +18,16 @@ interface RedirectResponse {
 // Mock function - replace with actual implementation
 
 
-const LoginComponent = ({ }: { isMobile: boolean }) => {
+const LoginComponent = () => {
     const searchParams = new URLSearchParams(window.location.search);
     const next = searchParams.get('next');
     const pathName = searchParams.get('pathName') || '/user/login';
-    const [clicked, setClicked] = useState(false);
-    const [error, setError] = useState<Error | null>(null);
+
     const { t } = useTranslation();
     const theme = useTheme();
     const navigate = useNavigate();
+
     const loginInitiateActionClient = useCallback(async () => {
-        setError(null);
-        setClicked(true);
         try {
             const qs = `?next=${next || '/'}`
             console.log('Fetching login initiation from:', pathName + qs);
@@ -46,13 +45,18 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
             if (!location) {
                 throw new Error('No redirect URI provided');
             }
-            navigate(location);
+            return location
         } catch (e) {
-            setError(e as Error);
-        } finally {
-            setClicked(false);
+            throw new Error(e as string)
         }
-    }, [navigate, next, pathName]);
+    }, [next, pathName]);
+
+    const { isPending: clicked, mutate: loginMutate, error } = useMutation({
+        mutationFn: loginInitiateActionClient,
+        onSuccess: (loc) => {
+            navigate(loc)
+        }
+    })
     // const bgColor = theme.palette.mode === 'dark'
     //     ? isMobile ? 'rgba(18, 18, 18, 0.98)' : 'rgba(18, 18, 18, 0.95)'
     //     : isMobile ? 'rgba(255, 255, 255, 0.98)' : 'rgba(255, 255, 255, 0.95)';
@@ -119,7 +123,7 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                 />
             </Typography>
             <Button
-                onClick={loginInitiateActionClient}
+                onClick={() => loginMutate()}
                 variant="contained"
                 color="primary"
                 sx={{
@@ -141,9 +145,9 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                     i18nKey={'login.loginDisclaimer'}
                     t={t}
                     components={[
-                        <a
+                        <Link
                             key="terms"
-                            href="/policy/terms"
+                            to="/policy/terms"
                             style={{
                                 textDecoration: 'none',
                                 color: theme.palette.mode === 'dark'
@@ -160,10 +164,10 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                                     ? theme.palette.primary.light
                                     : theme.palette.primary.main;
                             }}
-                        >Terms of Service</a>,
-                        <a
+                        >Terms of Service</Link>,
+                        <Link
                             key="privacy"
-                            href="/policy/privacy"
+                            to="/policy/privacy"
                             style={{
                                 textDecoration: 'none',
                                 color: theme.palette.mode === 'dark'
@@ -180,7 +184,7 @@ const LoginComponent = ({ }: { isMobile: boolean }) => {
                                     ? theme.palette.primary.light
                                     : theme.palette.primary.main;
                             }}
-                        >Privacy Policy</a>
+                        >Privacy Policy</Link>
                     ]}
                 />
             </Typography>
